@@ -1,0 +1,9 @@
+__pycache__/
+.venv/
+.DS_Store
+data/output.*
+data/app.log
+data/empty.txt
+data/cooked.txt
+.idea/
+.vscode/
