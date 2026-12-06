@@ -1,7 +1,10 @@
 """Последовательная обработка ингредиентов конвейером операций."""
 
 from collections.abc import Callable, Iterable, Iterator
-from ..app_logging import write_log
+import logging
+
+
+logger = logging.getLogger("recipecli")
 
 
 class CookingPipeline:
@@ -11,27 +14,17 @@ class CookingPipeline:
         """Сохраняет операции в порядке их передачи."""
         self._operations = list(operations)
 
-    def process(
-        self,
-        ingredients: list[str],
-        *,
-        verbose: bool = True,) -> list[str]:
-        """Обрабатывает ингредиенты с необязательным выводом шагов."""
+    def process(self, ingredients: list[str]) -> list[str]:
+        """Применяет операции и логирует промежуточные результаты."""
         for operation in self._operations:
-            if verbose:
-                print(f"Имя операции: {operation.__name__}")
+            logger.debug("Имя операции: %s", operation.__name__)
 
             ingredients = [
-                operation(ingredient) for ingredient in ingredients
+                operation(ingredient)
+                for ingredient in ingredients
             ]
 
-            write_log(
-                f"Применена операция: {operation.__name__}; "
-                f"количество ингредиентов после операции: {len(ingredients)}"
-            )
-
-            if verbose:
-                print(f"Промежуточный результат: {ingredients}")
+            logger.debug("Промежуточный результат: %s", ingredients)
 
         return ingredients
 

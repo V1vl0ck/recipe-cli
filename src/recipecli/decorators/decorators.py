@@ -1,26 +1,28 @@
 """Логирование вызовов, подсчёт вызовов и повторные попытки."""
 
+import logging
 import functools
 from collections.abc import Callable
 from typing import Any
 
+logger = logging.getLogger("recipecli")
 
 def log_calls(func: Callable[..., Any]) -> Callable[..., Any]:
-    """Выводит имя функции, аргументы и результат вызова."""
+    """Логирует имя функции, аргументы и результат."""
 
     @functools.wraps(func)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
-        print(f"Имя функции: {func.__name__}")
-        print(
-            f"Аргументы:\n"
-            f"--args: {args}\n"
-            f"--kwargs {kwargs}"
+        logger.debug(
+            "Вызов %s: args=%s, kwargs=%s",
+            func.__name__, args, kwargs,
         )
 
         result = func(*args, **kwargs)
 
-        print(f"Результат выполнения функции: {result}")
-
+        logger.debug(
+            "Результат %s: %s",
+            func.__name__, result,
+        )
         return result
 
     return wrapper
@@ -52,7 +54,10 @@ def retry(
                 try:
                     return func(*args, **kwargs)
                 except Exception as err:
-                    print(f"Попытка {attempt} завершилась ошибкой: {err}")
+                    logger.warning(
+                        "Попытка %s/%s завершилась ошибкой: %s",
+                        attempt, times, err,
+                    )
 
                     if attempt == times:
                         raise

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from recipecli import __version__
 from recipecli.analyzers import Recipe
-from recipecli.app_logging import configure_logging, write_log
+from recipecli.logger import setup_logging, write_log
 from recipecli.factories import (
     create_heater,
     create_marinator,
@@ -18,7 +18,6 @@ from recipecli.pipeline import CookingPipeline
 
 def report_error(message: str, exit_code: int) -> int:
     """Показывает ошибку, записывает её и возвращает код завершения."""
-    print(f"Ошибка: {message}", file=sys.stderr)
 
     write_log(message, logging.ERROR)
     write_log(f"Завершение с кодом {exit_code}")
@@ -108,11 +107,14 @@ def mode_process(
     operations = build_operations(args)
 
     if not operations:
-        print("Предупреждение: операции не заданы — данные без изменений.")
+        write_log(
+            "Операции не заданы — данные без изменений.",
+            logging.WARNING,
+        )
         return data
 
     pipeline = CookingPipeline(operations)
-    return pipeline.process(data, verbose=args.verbose)
+    return pipeline.process(data)
 
 def mode_analyze(
     data: list[str],
@@ -123,22 +125,23 @@ def mode_analyze(
     recipe = Recipe(data)
 
     if not operations:
-        print("Предупреждение: операции не заданы — данные без изменений.")
+        write_log(
+            "Операции не заданы — данные без изменений.",
+            logging.WARNING,
+        )
 
     for operation in operations:
         recipe(operation)
-    
+
         write_log(
             f"Применена операция: {operation.__name__}; "
-            f"количество ингредиентов после операции: {len(recipe)}"
+            f"количество ингредиентов после операции: {len(recipe)}",
+            logging.DEBUG,
         )
+        write_log(str(recipe), logging.DEBUG)
 
-        if args.verbose:
-            print(f"Применена операция: {operation.__name__}")
-            print(recipe)
-
-    print(f"Количество ингредиентов: {len(recipe)}")
-    print(f"История операций: {recipe.history()}")
+    write_log(f"Количество ингредиентов: {len(recipe)}")
+    write_log(f"История операций: {recipe.history()}")
 
     return recipe
 
@@ -147,11 +150,13 @@ def main() -> int:
     args = parse_args()
 
     try:
-        configure_logging(Path("data/app.log"))
+        setup_logging(
+            Path("data/app.log"),
+            verbose=args.verbose,
+        )
     except OSError as error:
-        print(
-            f"Ошибка: не удалось открыть журнал: {error}",
-            file=sys.stderr,
+        logging.getLogger("recipecli").error(
+            "Не удалось открыть журнал: %s", error
         )
         return 2
 
@@ -195,7 +200,6 @@ def main() -> int:
 
     if not data:
         message = "Входной файл не содержит ингредиентов."
-        print(f"Предупреждение: {message}")
         write_log(message, logging.WARNING)
 
     write_log(f"Выбран режим: {args.mode}")
@@ -221,7 +225,6 @@ def main() -> int:
             f"Результат сохранён: {output_path}; "
             f"количество ингредиентов: {len(result)}"
         )
-        print(f"Результат сохранён: {output_path}")
 
     elif args.mode == "analyze":
         recipe = mode_analyze(data, args)

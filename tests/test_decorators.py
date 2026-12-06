@@ -5,22 +5,22 @@ from contextlib import redirect_stdout
 from recipecli.decorators import count_calls, log_calls, retry
 
 class TestDecorators(unittest.TestCase):
-    def test_lo_calls_prints_and_metadata(self) -> None:
+    def test_log_calls_logs_and_metadata(self) -> None:
         @log_calls
         def add(a: int, b: int) -> int:
-            '''Складывает числа'''
+            """Складывает числа"""
             return a + b
 
-        output = io.StringIO()
-
-        with redirect_stdout(output):
+        with self.assertLogs("recipecli", level="DEBUG") as captured:
             result = add(5, 3)
 
         self.assertEqual(result, 8)
         self.assertEqual(add.__name__, "add")
         self.assertEqual(add.__doc__, "Складывает числа")
-        self.assertIn("add", output.getvalue())
-        self.assertIn("5", output.getvalue())
+
+        messages = "\n".join(captured.output)
+        self.assertIn("Вызов add: args=(5, 3), kwargs={}", messages)
+        self.assertIn("Результат add: 8", messages)
 
     
     def test_count_calls_counts(self) -> None:
