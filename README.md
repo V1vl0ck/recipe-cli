@@ -271,7 +271,6 @@ python main.py -i data/input.txt --thickness 2.5 --sauce BBQ --temperature 180 -
 ```bash
 source .venv/bin/activate
 export PYTHONPATH="$PWD/src"
-mkdir -p profiling
 ```
 
 ### cProfile
