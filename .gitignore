@@ -7,3 +7,6 @@ data/empty.txt
 data/cooked.txt
 .idea/
 .vscode/
+*.prof
+*.out
+profiling/*.txt
