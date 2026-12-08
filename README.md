@@ -34,6 +34,10 @@ recipe-cli/
 ├── requirements.txt
 ├── .gitignore
 ├── main.py
+├── REPORT_DEBUGGING.md
+├── REPORT_PROFILING.md
+├── profiling /
+├   ├──benchmark.py
 ├── data/
 │   ├── input.txt
 │   ├── empty.txt
@@ -43,7 +47,7 @@ recipe-cli/
 ├── src/
 │   └── recipecli/
 │       ├── __init__.py
-│       ├── app_logging.py
+│       ├── logger.py
 │       ├── file_io.py
 │       ├── factories/
 │       │   ├── __init__.py
@@ -200,14 +204,123 @@ echo $?
 `$LASTEXITCODE`. Для выбранного построчного текстового формата любая непустая
 строка считается названием ингредиента.
 
-## Журнал работы
+## Логирование
 
-Журнал находится в `data/app.log` относительно текущего рабочего каталога.
-Каждый запуск дописывает записи в конец файла в UTF-8. Строки содержат время,
-уровень и сообщение. Используются уровни `INFO`, `WARNING`, `ERROR`.
+Логирование настраивается функцией `setup_logging()` в модуле
+`src/recipecli/logger.py`.
 
-Журнал содержит версию, аргументы, сведения о загрузке, выбранном режиме,
-результате и завершении. Подробности каждого шага при `-v` выводятся в терминал.
+Сообщения одновременно выводятся в консоль и записываются
+в `data/app.log`. Файл открывается в режиме дозаписи с кодировкой UTF-8.
+
+Используются следующие уровни:
+
+| Уровень | Назначение |
+|---|---|
+| DEBUG | Вызовы функций и промежуточные результаты обработки |
+| INFO | Основные события и результаты работы |
+| WARNING | Пустой входной файл, отсутствие операций, повторные попытки |
+| ERROR | Ошибки чтения и записи файлов |
+
+Без `--verbose` консоль показывает INFO, WARNING и ERROR.
+С `--verbose` дополнительно отображается DEBUG.
+В файл записываются сообщения всех перечисленных уровней.
+
+Пример обычного запуска:
+
+```bash
+python main.py -i data/input.txt --thickness 2.5
+```
+
+Запуск с подробным выводом:
+
+```bash
+python main.py -i data/input.txt --thickness 2.5 --sauce BBQ --temperature 180 --verbose
+```
+
+Формат записей:
+
+```text
+[YYYY-MM-DD HH:MM:SS] [LEVEL] сообщение
+```
+
+## Отладка
+
+Исправленный скрипт варианта Closure_3 находится в
+`debugging/баг_для_closure_3.py`.
+
+Для запуска отладки:
+
+1. Открыть скрипт в IDE.
+2. Установить точку останова слева от номера строки.
+3. Запустить отладчик: F5 в VS Code или Shift+F9 в PyCharm.
+4. Выполнять код пошагово через Step Over и Step Into.
+5. Проверять значения переменных и сравнивать их с ожидаемыми.
+
+При необходимости выбрать в IDE интерпретатор из `.venv`.
+
+Найденные ошибки, способы их обнаружения и исправления описаны
+в [отчёте об отладке](REPORT_DEBUGGING.md).
+
+## Профилирование
+
+Профилирование выполняется из корня проекта в активированном
+виртуальном окружении.
+
+Подготовка для macOS и Linux:
+
+```bash
+source .venv/bin/activate
+export PYTHONPATH="$PWD/src"
+mkdir -p profiling
+```
+
+### cProfile
+
+Измерение полного запуска режима `process`:
+
+```bash
+python -m cProfile -o profiling/process.prof main.py -i data/input.txt -m process --thickness 2.5 --sauce BBQ --temperature 180
+```
+
+Измерение полного запуска режима `analyze`:
+
+```bash
+python -m cProfile -o profiling/analyze.prof main.py -i data/input.txt -m analyze --thickness 2.5 --sauce BBQ --temperature 180
+```
+
+Сохранение топ-20 записей по накопленному времени в текстовые файлы:
+
+```bash
+python -c 'import pstats; pstats.Stats("profiling/process.prof").strip_dirs().sort_stats("cumulative").print_stats(20)' > profiling/process.txt
+```
+
+```bash
+python -c 'import pstats; pstats.Stats("profiling/analyze.prof").strip_dirs().sort_stats("cumulative").print_stats(20)' > profiling/analyze.txt
+```
+
+### timeit
+
+Скрипт `profiling/benchmark.py` измеряет нарезку, маринование,
+нагрев, применение функции-конвейера, `CookingPipeline.process`
+и обработку через `Recipe`.
+
+Каждый вариант выполняется 1000 раз на трёх ингредиентах.
+Результаты выводятся через логгер проекта.
+
+Запуск с сохранением консольных сообщений:
+
+```bash
+python profiling/benchmark.py 2> profiling/timeit.txt
+```
+
+Результаты также записываются в `data/app.log`.
+Время `CookingPipeline.process` включает DEBUG-логирование в файл.
+
+Итоговые результаты, сравнение режимов и рекомендации приведены
+в [отчёте о профилировании](REPORT_PROFILING.md).
+
+Файлы `*.prof`, `*.out`, `profiling/*.txt` и `data/app.log`
+исключены из Git. Скрипт измерений и отчёты включены в репозиторий.
 
 ## Тесты
 
