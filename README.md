@@ -323,14 +323,29 @@ python profiling/benchmark.py 2> profiling/timeit.txt
 
 ## Тесты
 
-```sh
-python -m unittest discover tests -v
+Установка зависимостей:
+
+```bash
+python -m pip install -r requirements.txt
 ```
 
-В проекте 10 тестов. Они проверяют фабрики и независимость замыканий, порядок
-операций, метаданные декоратора, подсчёт вызовов, повторные попытки, работу
-`Recipe`, длину и итерацию конвейера. При успешном запуске вывод заканчивается
-`Ran 10 tests` и `OK`.
+Запуск всех тестов из корня проекта:
+
+```bash
+python -m pytest tests/ -v
+```
+
+## Покрытие кода
+
+```bash
+python -m coverage run --source=src/recipecli -m pytest tests/ -v
+python -m coverage report -m
+python -m coverage html
+```
+
+Покрытие пакета recipecli — 74%.
+Подробный анализ приведён в REPORT_COVERAGE.md.
+HTML-отчёт создаётся в htmlcov/index.html.
 
 ## Author
 Чудинов Даниил ИКНТ ИТ-2
