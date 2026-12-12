@@ -1,58 +1,122 @@
-import io
-import unittest
-from contextlib import redirect_stdout
+import logging
+
+import pytest
 
 from recipecli.decorators import count_calls, log_calls, retry
 
-class TestDecorators(unittest.TestCase):
-    def test_log_calls_logs_and_metadata(self) -> None:
-        @log_calls
-        def add(a: int, b: int) -> int:
-            """Складывает числа"""
-            return a + b
 
-        with self.assertLogs("recipecli", level="DEBUG") as captured:
-            result = add(5, 3)
+@pytest.mark.parametrize("calls", [0, 1, 3])
+def test_count_calls_tracks_calls(calls: int) -> None:
+    @count_calls
+    def operation() -> None:
+        pass
 
-        self.assertEqual(result, 8)
-        self.assertEqual(add.__name__, "add")
-        self.assertEqual(add.__doc__, "Складывает числа")
+    for _ in range(calls):
+        operation()
 
-        messages = "\n".join(captured.output)
-        self.assertIn("Вызов add: args=(5, 3), kwargs={}", messages)
-        self.assertIn("Результат add: 8", messages)
+    assert operation.call_count == calls
 
-    
-    def test_count_calls_counts(self) -> None:
-        @count_calls
-        def greet(name: str) -> str:
-            return f"Hello, {name}"
+def test_log_calls_details(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    @log_calls
+    def prepare(ingredient: str, *, sauce: str) -> str:
+        return "prepared"
 
-        self.assertEqual(greet.call_count, 0) # type: ignore
+    with caplog.at_level(logging.DEBUG, logger="recipecli"):
+        result = prepare("carrot", sauce="soy")
 
-        result = greet("Bob")
-        greet("Anna")
+    messages = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "recipecli"
+        and record.levelno == logging.DEBUG
+    ]
 
-        self.assertEqual(result, "Hello, Bob")
-        self.assertEqual(greet.call_count, 2) # type: ignore
+    assert result == "prepared"
+    assert messages == [
+        "Вызов prepare: args=('carrot',), kwargs={'sauce': 'soy'}",
+        "Результат prepare: prepared",
+    ]
 
-    def test_retry_attempts(self) -> None:
-        attempts = 0
+def test_count_calls_keeps_function_counters_independent() -> None:
+    @count_calls
+    def first() -> None:
+        pass
 
-        @retry(3)
-        def cooking() -> str:
-            nonlocal attempts
-            attempts += 1
-        
-            print(f"Попытка приготовления №{attempts}")
-        
-            if attempts < 3:
-                raise ValueError("Блюдо ещё не готово")
-        
-            return "Блюдо приготовлено!"
+    @count_calls
+    def second() -> None:
+        pass
 
-        with redirect_stdout(io.StringIO()):
-            result = cooking()
+    first()
+    first()
+    second()
 
-        self.assertEqual(result, "Блюдо приготовлено!")
-        self.assertEqual(attempts, 3)
+    assert first.call_count == 2
+    assert second.call_count == 1
+
+def test_retry_succeeds_after_failures() -> None:
+    attempts = 0
+
+    @retry(times=3)
+    def unstable_operation() -> str:
+        nonlocal attempts
+        attempts += 1
+
+        if attempts < 3:
+            raise ValueError("Temporary failure")
+
+        return "success"
+
+    result = unstable_operation()
+
+    assert result == "success"
+    assert attempts == 3
+
+def test_retry_raises_after_all_attempts_fail() -> None:
+    attempts = 0
+
+    @retry(times=3)
+    def failing_operation() -> None:
+        nonlocal attempts
+        attempts += 1
+        raise ValueError("Operation failed")
+
+    with pytest.raises(ValueError, match="Operation failed"):
+        failing_operation()
+
+    assert attempts == 3
+
+def test_retry_stops_after_first_success() -> None:
+    attempts = 0
+
+    @retry(times=3)
+    def successful_operation() -> str:
+        nonlocal attempts
+        attempts += 1
+        return "success"
+
+    result = successful_operation()
+
+    assert result == "success"
+    assert attempts == 1
+
+@pytest.mark.parametrize(
+    "decorator",
+    [
+        log_calls,
+        count_calls,
+        retry(times=3),
+    ],
+    ids=["log_calls", "count_calls", "retry"],
+)
+def test_decorators_preserve_function_metadata(decorator) -> None:
+    def original_function() -> str:
+        """Return the operation result."""
+        return "result"
+
+    decorated = decorator(original_function)
+
+    assert decorated.__name__ == original_function.__name__
+    assert decorated.__doc__ == original_function.__doc__
+    assert decorated.__wrapped__ is original_function

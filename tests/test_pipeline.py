@@ -1,35 +1,51 @@
-import io
-import unittest
-from contextlib import redirect_stdout
+from collections.abc import Callable
 
-from recipecli.factories import create_heater, create_marinator
+import pytest
+
+from recipecli.factories import create_heater, create_slicer
 from recipecli.pipeline import CookingPipeline
 
 
-class TestCookingPipeline(unittest.TestCase):
-    def test_process_operations(self) -> None:
-        pipeline = CookingPipeline([create_heater(180), create_marinator('BBQ')])
+#pytest
+@pytest.fixture
+def operations() -> list[Callable[[str], str]]:
+    return [
+        create_slicer(2),
+        create_heater(180),
+    ]
 
-        ingredients = ["chicken", "potato"]
+def test_pipeline_process_applies_operations_in_order(
+    operations: list[Callable[[str], str]],
+) -> None:
+    pipeline = CookingPipeline(operations)
 
-        with redirect_stdout(io.StringIO()):
-            result = pipeline.process(ingredients)
+    result = pipeline.process(["carrot", "potato"])
 
-        self.assertEqual(
-            result,
-            [
-                "chicken_heated_180C_in_BBQ",
-                "potato_heated_180C_in_BBQ",
-            ],
-        )
-        self.assertEqual(ingredients, ["chicken", "potato"])
+    assert result == [
+        "carrot_sliced_2mm_heated_180C",
+        "potato_sliced_2mm_heated_180C",
+    ]
 
-    def test_pipeline_operations_len_and_list(self) -> None:
-        operations = [
-            create_marinator("BBQ"),
-            create_heater(180),
-        ]
-        pipeline = CookingPipeline(operations)
+def test_pipeline_len_matches_operation_count(
+    operations: list[Callable[[str], str]],
+) -> None:
+    pipeline = CookingPipeline(operations)
 
-        self.assertEqual(len(pipeline), 2)
-        self.assertEqual(list(pipeline), operations)
+    assert len(pipeline) == 2
+
+def test_pipeline_iteration_preserves_operations_and_order(
+    operations: list[Callable[[str], str]],
+) -> None:
+    pipeline = CookingPipeline(operations)
+
+    assert list(pipeline) == operations
+
+def test_pipeline_process_preserves_input_list(
+    operations: list[Callable[[str], str]],
+) -> None:
+    pipeline = CookingPipeline(operations)
+    ingredients = ["carrot", "potato"]
+
+    pipeline.process(ingredients)
+
+    assert ingredients == ["carrot", "potato"]
