@@ -10,3 +10,6 @@ data/cooked.txt
 *.prof
 *.out
 profiling/*.txt
+.coverage
+htmlcov/
+.pytest_cache/
